@@ -146,5 +146,5 @@ There are phone-sized ones too: [day](docs/screenshots/13-mobile-day.png), [repo
 - Personal target ranges, set by the doctor.
 - Send reminders by email or push. Today they are logged and shown on the Sharing page.
 - A timezone per user for the reminder job.
-- End-to-end tests in a browser, run in CI together with the current tests.
+- End-to-end tests in a browser. CI runs the current tests and starts the Docker setup on every push.
 - Versioned migrations in place of one repeatable `schema.sql`.

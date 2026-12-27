@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: cp .env.example .env
+      - name: Start PostgreSQL
+        run: docker compose up -d --wait db
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - name: Build and start every service
+        run: docker compose up --build -d --wait --wait-timeout 180
+      - name: Load the demo data
+        run: docker compose exec -T server node server/src/db/seed.js --force
+      - name: Log in and open a report through the site
+        run: |
+          curl -fsS http://localhost:8080/ | grep '<title>Sweety</title>'
+          curl -fsS -c cookies.txt -H 'Content-Type: application/json' \
+            -d '{"email":"demo@sweety.app","password":"Demo@1234"}' \
+            http://localhost:8080/api/auth/login
+          report=$(curl -fsS -b cookies.txt \
+            "http://localhost:8080/api/reports/monthly?date=$(TZ=Asia/Kolkata date +%F)")
+          echo "$report" | jq -e '.report.count > 0'
+      - name: Check that the report was cached in Redis
+        run: docker compose exec -T redis redis-cli --scan --pattern 'report:*' | grep monthly
+      - name: Check that the reminder worker is running
+        run: docker compose logs worker | grep 'Reminder worker ready'
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker compose logs
