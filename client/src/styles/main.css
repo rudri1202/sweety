@@ -370,7 +370,7 @@ button:disabled {
 .strip-head {
   display: grid;
   align-content: center;
-  min-height: 4.6rem;
+  height: 5rem;
 }
 
 .strip-value {
@@ -425,8 +425,15 @@ button:disabled {
   position: absolute;
   inset: auto -10px var(--target-low);
   height: calc(var(--target-high) - var(--target-low));
-  border: 2px solid var(--ink);
-  border-block: 0;
+  --cap: linear-gradient(var(--ink) 0 0);
+  border-inline: 2px solid var(--ink);
+  /* Four short lines turn the two sides into brackets. */
+  background:
+    var(--cap) left top / 6px 2px,
+    var(--cap) right top / 6px 2px,
+    var(--cap) left bottom / 6px 2px,
+    var(--cap) right bottom / 6px 2px;
+  background-repeat: no-repeat;
 }
 
 .strip-label {
@@ -558,7 +565,6 @@ button:disabled {
 .logbook {
   border-spacing: 2px;
   font-size: 0.88rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .logbook th {
@@ -578,7 +584,7 @@ button:disabled {
 }
 
 .logbook td {
-  min-width: 31px;
+  min-width: 28px;
   height: 42px;
   padding: 0;
   border-radius: 5px;
