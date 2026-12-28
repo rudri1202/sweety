@@ -43,6 +43,23 @@ describe('reports', () => {
     await asha.get('/api/reports/constructor?date=2025-10-15').expect(404);
     await asha.get('/api/reports/daily').expect(400);
   });
+
+  it('increments the report revision when a reading is added, edited or deleted', async () => {
+    const asha = await signUp('asha');
+    const revision = async () => {
+      const { rows } = await query('SELECT report_version FROM users WHERE id = 1');
+      return Number(rows[0].report_version);
+    };
+
+    expect(await revision()).toBe(0);
+    const { body } = await addReading(asha).expect(201);
+    expect(await revision()).toBe(1);
+    await asha.put(`/api/readings/${body.reading.id}`)
+      .send({ date: today(), slot: 'fasting', value: 140 }).expect(200);
+    expect(await revision()).toBe(2);
+    await asha.delete(`/api/readings/${body.reading.id}`).expect(204);
+    expect(await revision()).toBe(3);
+  });
 });
 
 describe('doctor access', () => {
@@ -92,4 +109,19 @@ it('logs one reminder per patient with fewer than 4 readings', async () => {
   await logReminders(today());
   expect((await query('SELECT count(*)::int AS total FROM reminder_logs')).rows[0].total).toBe(1);
   expect((await asha.get('/api/reminders')).body.reminders).toMatchObject([{ date: today(), readingsCount: 1 }]);
+});
+
+it('refreshes an existing reminder when the patient completes the day', async () => {
+  const asha = await signUp('asha');
+  await addReading(asha).expect(201);
+  expect(await logReminders(today())).toEqual([{ userId: 1, readingsCount: 1 }]);
+
+  for (const slot of ['after_breakfast', 'after_lunch', 'after_dinner']) {
+    await addReading(asha, { slot }).expect(201);
+  }
+
+  expect(await logReminders(today())).toEqual([]);
+  const { body } = await asha.get('/api/reminders').expect(200);
+  expect(body.reminders).toHaveLength(1);
+  expect(body.reminders[0]).toMatchObject({ date: today(), readingsCount: 4 });
 });

@@ -1,27 +1,26 @@
 import { Redis } from 'ioredis';
 import { config } from '../config.js';
+import { query } from '../db/pool.js';
 
 const TTL_SECONDS = 600;
 
 /**
  * Caches reports per user. Every user has a version number that is part of the
- * key, and changing a reading bumps it. All of that user's cached reports become
+ * key, and PostgreSQL bumps it atomically when a reading changes. All cached reports become
  * unreachable at once, and a slow request can never write an outdated report
  * back under the new version. Old entries expire on their own.
  *
  * Redis is an optimisation here, so any failure falls back to the database.
  */
-export function createReportCache(client) {
-  const versionKey = (userId) => `report-version:${userId}`;
-
+export function createReportCache(client, readVersion) {
   return {
     async remember(userId, name, load) {
       if (!client) return load();
 
       let key;
       try {
-        const version = (await client.get(versionKey(userId))) ?? 0;
-        key = `report:${userId}:${version}:${name}`;
+        const version = await readVersion(userId);
+        key = `report:v2:${userId}:${version}:${name}`;
         const cached = await client.get(key);
         if (cached) return JSON.parse(cached);
       } catch (error) {
@@ -36,15 +35,6 @@ export function createReportCache(client) {
         console.warn('Could not cache report:', error.message);
       }
       return report;
-    },
-
-    async clear(userId) {
-      if (!client) return;
-      try {
-        await client.incr(versionKey(userId));
-      } catch (error) {
-        console.warn('Could not clear report cache:', error.message);
-      }
     },
   };
 }
@@ -61,4 +51,7 @@ function connect() {
 }
 
 export const redis = connect();
-export const reportCache = createReportCache(redis);
+export const reportCache = createReportCache(redis, async (userId) => {
+  const { rows } = await query('SELECT report_version FROM users WHERE id = $1', [userId]);
+  return rows[0]?.report_version ?? 0;
+});
