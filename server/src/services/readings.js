@@ -1,5 +1,4 @@
 import { query } from '../db/pool.js';
-import { reportCache } from '../lib/cache.js';
 import { conflict, isUniqueViolation, notFound } from '../lib/errors.js';
 import { SLOTS, SLOT_LABELS } from '../lib/slots.js';
 
@@ -81,7 +80,6 @@ export async function createReading(userId, reading) {
     [userId, reading.date, reading.slot, reading.value],
     reading.slot,
   );
-  await reportCache.clear(userId);
   return created;
 }
 
@@ -97,7 +95,6 @@ export async function updateReading(userId, id, reading) {
     reading.slot,
   );
   if (!updated) throw readingNotFound();
-  await reportCache.clear(userId);
   return updated;
 }
 
@@ -107,5 +104,4 @@ export async function deleteReading(userId, id) {
     userId,
   ]);
   if (rowCount === 0) throw readingNotFound();
-  await reportCache.clear(userId);
 }

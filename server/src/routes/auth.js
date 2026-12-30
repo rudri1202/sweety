@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { config } from '../config.js';
 import { badRequest } from '../lib/errors.js';
-import { parseEmail, parseRegistration } from '../lib/validation.js';
+import { MAX_PASSWORD_BYTES, parseEmail, parseRegistration } from '../lib/validation.js';
 import { endSession, requireUser, startSession } from '../middleware/auth.js';
 import { createUser, verifyLogin } from '../services/users.js';
 
@@ -19,7 +19,7 @@ const limitAttempts = rateLimit({
 
 authRouter.post('/register', limitAttempts, async (req, res) => {
   const user = await createUser(parseRegistration(req.body));
-  startSession(res, user.id);
+  await startSession(res, user.id);
   res.status(201).json({ user });
 });
 
@@ -29,13 +29,16 @@ authRouter.post('/login', limitAttempts, async (req, res) => {
   if (typeof password !== 'string' || !password) {
     throw badRequest('Please enter your password.', 'password');
   }
+  if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
+    throw badRequest('Password must be 72 bytes or fewer.', 'password');
+  }
   const user = await verifyLogin(email, password);
-  startSession(res, user.id);
+  await startSession(res, user.id);
   res.json({ user });
 });
 
-authRouter.post('/logout', (req, res) => {
-  endSession(res);
+authRouter.post('/logout', async (req, res) => {
+  await endSession(req, res);
   res.status(204).end();
 });
 

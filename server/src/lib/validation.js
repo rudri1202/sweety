@@ -5,7 +5,7 @@ import { SLOTS } from './slots.js';
 export const MIN_VALUE = 40;
 export const MAX_VALUE = 600;
 // bcrypt ignores everything after 72 bytes, so longer passwords are refused.
-const MAX_PASSWORD_BYTES = 72;
+export const MAX_PASSWORD_BYTES = 72;
 const MAX_ID = 2_147_483_647;
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -19,6 +19,9 @@ export function parseEmail(value) {
 }
 
 export function parseRegistration(body = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw badRequest('Please provide valid registration details.');
+  }
   const name = text(body.name);
   if (!name) throw badRequest('Please enter your name.', 'name');
   if (name.length > 100) throw badRequest('Name must be 100 characters or fewer.', 'name');
@@ -30,7 +33,7 @@ export function parseRegistration(body = {}) {
     throw badRequest('Password must be at least 8 characters.', 'password');
   }
   if (Buffer.byteLength(password) > MAX_PASSWORD_BYTES) {
-    throw badRequest('Password must be 72 characters or fewer.', 'password');
+    throw badRequest('Password must be 72 bytes or fewer.', 'password');
   }
   if (!['patient', 'doctor'].includes(role)) {
     throw badRequest('Please choose patient or doctor.', 'role');
