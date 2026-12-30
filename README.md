@@ -116,6 +116,17 @@ All paths start with `/api`. Errors look like `{ "message": "...", "field": "val
 
 Slots are `fasting`, `after_breakfast`, `after_lunch` and `after_dinner`.
 
+### Sessions
+
+Sessions use signed, seven-day JWTs in HttpOnly cookies and matching PostgreSQL
+records. Logout revokes only the current session; other logins remain active.
+Expired database sessions are removed when a new session is created.
+
+Run `npm run db:migrate` before starting the updated server on an existing
+database. Cookies issued before server-side sessions were introduced are no
+longer accepted, so existing users must sign in again. Passwords are limited to
+72 UTF-8 bytes on both registration and login because of bcrypt's input limit.
+
 ## Screenshots
 
 | | |

@@ -13,6 +13,16 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE INDEX IF NOT EXISTS users_doctor_id_idx ON users (doctor_id);
 
+CREATE TABLE IF NOT EXISTS auth_sessions (
+  id         UUID        PRIMARY KEY,
+  user_id    INTEGER     NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS auth_sessions_expires_at_idx ON auth_sessions (expires_at);
+CREATE INDEX IF NOT EXISTS auth_sessions_user_id_idx ON auth_sessions (user_id);
+
 ALTER TABLE users ADD COLUMN IF NOT EXISTS report_version BIGINT NOT NULL DEFAULT 0;
 
 CREATE TABLE IF NOT EXISTS readings (
